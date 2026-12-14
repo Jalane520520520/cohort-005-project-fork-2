@@ -2,4 +2,11 @@
 # belong here (lint-staged config in package.json). Typecheck, tests and
 # whole-repo checks stay in `npm run check`, not here.
 # Measured 2026-12-14: 1 file 0.96 s, 59 files 1.78 s.
+# Each check timed once (2026-12-14, no caches), against the 3 s budget:
+#   lint-staged, 1 staged file   1.04 s  fits
+#   npm run lint:boundaries      1.70 s  fits
+#   npm run check:files          0.24 s  fits
+#   npm run format:check         3.08 s  over (lint-staged already checks staged format)
+#   npm run test                 3.48 s  over
+#   npm run typecheck            9.00 s  over
 npx lint-staged
