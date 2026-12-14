@@ -1,1 +1,5 @@
+# Budget: this hook must finish in 3 seconds. Only checks on the staged files
+# belong here (lint-staged config in package.json). Typecheck, tests and
+# whole-repo checks stay in `npm run check`, not here.
+# Measured 2026-12-14: 1 file 0.96 s, 59 files 1.78 s.
 npx lint-staged
