@@ -9,4 +9,4 @@
 #   npm run format:check         3.08 s  over (lint-staged already checks staged format)
 #   npm run test                 3.48 s  over
 #   npm run typecheck            9.00 s  over
-npx lint-staged
+node_modules/.bin/lint-staged
