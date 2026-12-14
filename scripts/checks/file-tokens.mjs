@@ -6,17 +6,12 @@
 //        node scripts/checks/file-tokens.mjs <paths...> (given files; lint-staged
 //        passes absolute paths after stashing unstaged changes)
 //        node scripts/checks/file-tokens.mjs --all      (every tracked file; npm run check)
-//        node scripts/checks/file-tokens.mjs --write-baseline
-// Files that were already over the limit when the check landed are listed in
-// file-tokens-baseline.json with their size. They may shrink, not grow; a file
-// that drops under the limit should be removed from the baseline.
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { statSync } from "node:fs";
 import { relative } from "node:path";
 
 const MAX_TOKENS = 5000;
 const BYTES_PER_TOKEN = 4;
-const BASELINE_FILE = new URL("./file-tokens-baseline.json", import.meta.url);
 
 // Lockfiles, migrations, generated snapshots and binary assets are exempt.
 const EXEMPT = [
@@ -30,7 +25,7 @@ const git = (...args) =>
   execFileSync("git", args, { encoding: "utf8" }).split("\0").filter(Boolean);
 
 const args = process.argv.slice(2);
-const wholeRepo = args[0] === "--all" || args[0] === "--write-baseline";
+const wholeRepo = args[0] === "--all";
 const paths = wholeRepo ? git("ls-files", "-z") : args;
 const files = paths.length
   ? paths.map((path) => ({
@@ -56,21 +51,7 @@ const tooBig = files
   }))
   .filter(({ tokens }) => tokens > MAX_TOKENS);
 
-if (args[0] === "--write-baseline") {
-  const baseline = Object.fromEntries(
-    tooBig.map(({ path, tokens }) => [path, tokens])
-  );
-  writeFileSync(BASELINE_FILE, JSON.stringify(baseline, null, 2) + "\n");
-  console.log(`Wrote ${tooBig.length} files to the baseline.`);
-  process.exit(0);
-}
-
-const baseline = JSON.parse(readFileSync(BASELINE_FILE, "utf8"));
-const failing = tooBig.filter(
-  ({ path, tokens }) => !(path in baseline) || tokens > baseline[path]
-);
-
-if (failing.length === 0) process.exit(0);
+if (tooBig.length === 0) process.exit(0);
 
 // How to find where to cut, whatever the file type. Printed once.
 const FIND_THE_SEAMS = `How to find the seams:
@@ -105,15 +86,14 @@ const adviceFor = (path) => {
 };
 
 console.error(
-  `\nFile size check failed: ${failing.length} file(s) over ${MAX_TOKENS} tokens (estimated as bytes / ${BYTES_PER_TOKEN}), new or grown since the baseline.\n`
+  `\nFile size check failed: ${tooBig.length} file(s) over ${MAX_TOKENS} tokens (estimated as bytes / ${BYTES_PER_TOKEN}).\n`
 );
 console.error(
   "Why: an agent must read a whole file into its context to change any part of it. Past this size that costs context and attention on every edit, and a file this big is usually doing several jobs. The goal is files an agent can read alone and understand, so split by concern; a cut that only gets under the limit (part1/part2, stripped comments, denser lines) passes the check and misses the point.\n"
 );
 console.error(`${FIND_THE_SEAMS}\n`);
-for (const { path, tokens } of failing) {
-  const was = path in baseline ? ` (baseline ${baseline[path]})` : "";
-  console.error(`  ${path}: ~${tokens} tokens${was}`);
+for (const { path, tokens } of tooBig) {
+  console.error(`  ${path}: ~${tokens} tokens`);
   console.error(`    Where the groups go: ${adviceFor(path)}\n`);
 }
 console.error(
