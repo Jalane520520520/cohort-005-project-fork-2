@@ -9,7 +9,7 @@ export default {
     "biome format --no-errors-on-unmatched --files-ignore-unknown=true",
   // Biome does not format markdown the way Prettier does; Prettier keeps it.
   "*.md": "prettier --check",
-  "*": "node scripts/checks/file-tokens.mjs",
+  "*": "node scripts/checks/file-tokens.js",
   // Whole-project typecheck: TypeScript 7 with an incremental cache. Same
   // commands as `npm run typecheck`, called directly to skip npm's startup.
   "*.{ts,tsx,mts,cts}": () => [

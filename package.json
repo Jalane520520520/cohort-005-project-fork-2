@@ -24,7 +24,7 @@
     "loc": "git ls-files | grep -vE '(lock|.db|_snapshot.json)' | xargs wc -l",
     "lint:boundaries": "depcruise app --cache node_modules/.cache/dependency-cruiser",
     "check": "npm run typecheck && npm run format:check && npm run lint:boundaries && npm run check:files && npm run test",
-    "check:files": "node scripts/checks/file-tokens.mjs --all",
+    "check:files": "node scripts/checks/file-tokens.js --all",
     "format": "biome format --write . && prettier --write \"**/*.md\"",
     "format:check": "biome format . && prettier --check \"**/*.md\"",
     "prepare": "husky"

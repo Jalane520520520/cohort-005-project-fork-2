@@ -1,5 +1,5 @@
 # Budget: this hook must finish in 3 seconds. Checks live in
-# lint-staged.config.mjs; lint-staged runs them in parallel on the staged
+# lint-staged.config.js; lint-staged runs them in parallel on the staged
 # content. Anything that does not fit stays in `npm run check`.
 # Measured 2026-12-14, warm caches, each tool alone:
 #   biome format, 1 file            0.12 s  (Prettier, whole repo: 3.08 s)

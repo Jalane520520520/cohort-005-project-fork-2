@@ -2,10 +2,10 @@
 // Why: agents read whole files into context; big files cost context on every edit
 // and usually mix several jobs. Replaces the old "keep every file under 500 lines" rule.
 // Tokens are estimated as bytes / 4.
-// Usage: node scripts/checks/file-tokens.mjs            (staged blobs)
-//        node scripts/checks/file-tokens.mjs <paths...> (given files; lint-staged
+// Usage: node scripts/checks/file-tokens.js            (staged blobs)
+//        node scripts/checks/file-tokens.js <paths...> (given files; lint-staged
 //        passes absolute paths after stashing unstaged changes)
-//        node scripts/checks/file-tokens.mjs --all      (every tracked file; npm run check)
+//        node scripts/checks/file-tokens.js --all      (every tracked file; npm run check)
 import { execFileSync } from "node:child_process";
 import { statSync } from "node:fs";
 import { relative } from "node:path";
