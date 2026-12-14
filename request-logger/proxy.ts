@@ -612,3 +612,4 @@ if (isMain) {
     process.exit(1);
   });
 }
+// trigger size check
