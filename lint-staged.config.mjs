@@ -1,10 +1,8 @@
 // Pre-commit checks. Budget: 3 seconds (see .husky/pre-commit).
 // lint-staged runs the groups below in parallel and hides unstaged changes,
 // so every check sees exactly what is being committed.
-// A function task gets the staged files and returns the command to run; it is
-// used for whole-project checks that must not get file paths appended.
-const quote = (files) => files.map((file) => JSON.stringify(file)).join(" ");
-
+// A function task returns the command to run; it is used for whole-project
+// checks that must not get the staged file paths appended.
 export default {
   // Format code, JSON and CSS with Biome (~50x faster than Prettier here).
   "*.{js,jsx,mjs,cjs,ts,tsx,json,jsonc,css}":
@@ -21,7 +19,6 @@ export default {
   // Import boundaries between modules, with a cache (= `npm run lint:boundaries`).
   "app/**/*.{ts,tsx}": () =>
     "depcruise app --cache node_modules/.cache/dependency-cruiser",
-  // Only the tests that import a staged file.
-  "**/*.{ts,tsx,js,mjs}": (files) =>
-    `vitest related --run --passWithNoTests ${quote(files)}`,
+  // Tests are not here: `vitest related` on a schema change took the hook to
+  // 2.91-3.95 s (1.01 s without it). They run in `npm run check`.
 };

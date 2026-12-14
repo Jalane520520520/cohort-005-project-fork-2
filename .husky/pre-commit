@@ -1,12 +1,11 @@
-# Budget: this hook must finish in 3 seconds. Only checks on the staged files
-# belong here (lint-staged config in package.json). Typecheck, tests and
-# whole-repo checks stay in `npm run check`, not here.
-# Measured 2026-12-14: 1 file 0.96 s, 59 files 1.78 s.
-# Each check timed once (2026-12-14, no caches), against the 3 s budget:
-#   lint-staged, 1 staged file   1.04 s  fits
-#   npm run lint:boundaries      1.70 s  fits
-#   npm run check:files          0.24 s  fits
-#   npm run format:check         3.08 s  over (lint-staged already checks staged format)
-#   npm run test                 3.48 s  over
-#   npm run typecheck            9.00 s  over
+# Budget: this hook must finish in 3 seconds. Checks live in
+# lint-staged.config.mjs; lint-staged runs them in parallel on the staged
+# content. Anything that does not fit stays in `npm run check`.
+# Measured 2026-12-14, warm caches, each tool alone:
+#   biome format, 1 file            0.12 s  (Prettier, whole repo: 3.08 s)
+#   file size, 1 file               0.03 s
+#   typegen + tsc 7 incremental     0.49 + 0.16 s  (tsc 5 via npm: 9.00 s)
+#   depcruise --cache               0.47 s  (no cache via npm: 1.70 s)
+#   vitest related (schema change)  1.91 s  -> NOT in the hook
+# Whole hook on a schema change: 1.01 s without tests, 2.91-3.95 s with them.
 node_modules/.bin/lint-staged
