@@ -1,4 +1,6 @@
-// Fails when a staged file is over MAX_TOKENS, and tells the agent how to split it.
+// Fails when a staged file is over MAX_TOKENS, and tells the agent why and how to split it.
+// Why: agents read whole files into context; big files cost context on every edit
+// and usually mix several jobs. Replaces the old "keep every file under 500 lines" rule.
 // Tokens are estimated as bytes / 4.
 // Usage: node scripts/checks/file-tokens.mjs            (staged blobs)
 //        node scripts/checks/file-tokens.mjs <paths...> (given files; lint-staged
@@ -66,6 +68,9 @@ const adviceFor = (path) => {
 
 console.error(
   `\nFile size check failed: ${tooBig.length} staged file(s) over ${MAX_TOKENS} tokens (estimated as bytes / ${BYTES_PER_TOKEN}).\n`
+);
+console.error(
+  "Why: an agent must read a whole file into its context to change any part of it. Past this size that costs context and attention on every edit, and a file this big is usually doing several jobs. The goal is files an agent can read alone and understand, so split by concern; a cut that only gets under the limit (part1/part2, stripped comments, denser lines) passes the check and misses the point.\n"
 );
 for (const { path, tokens } of tooBig) {
   console.error(`  ${path}: ~${tokens} tokens`);
