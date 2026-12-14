@@ -50,20 +50,36 @@ const tooBig = files
 
 if (tooBig.length === 0) process.exit(0);
 
+// How to find where to cut, whatever the file type. Printed once.
+const FIND_THE_SEAMS = `How to find the seams:
+  1. List the file's top-level pieces: functions, components, describe blocks, data blocks.
+  2. For each piece, note what it calls and what calls it.
+  3. Group the pieces that change together, or that share little with the rest
+     of the file. Each group is a candidate new file; the lines between groups
+     are the seams.
+  4. Cut where the fewest names cross the seam. If a group needs ten imports
+     from the rest of the file, that seam is wrong; try another grouping.
+  5. Before creating a new home, check whether one exists: app/modules/ already
+     holds modules that own some features' logic. Move code into the module
+     that owns it instead of making a second copy.`;
+
+// Where the groups go, per kind of file.
 const adviceFor = (path) => {
   if (/\.test\.tsx?$/.test(path))
-    return "Split by behaviour: one test file per feature or scenario group, named for what it covers. Move shared setup into a fixture beside the tests (inside the module's tests/ folder for a module).";
+    return "Each top-level describe block, or each group of tests sharing one setup, becomes its own test file named for the behaviour it covers. Setup used by several new files moves into a fixture beside them (in the module's tests/ folder for a module). Tests keep importing entry points only.";
   if (/^app\/routes\//.test(path))
-    return "Move data and business rules out of the route into a deep module in app/modules/<name>/ (read app/modules/README.md; copy app/modules/example/). Keep the loader and action as thin calls into the module's entry point. Move large UI pieces into components the route imports.";
+    return "Loader, action and the data rules they use are one group: move them into the module that owns this feature in app/modules/ (create one from app/modules/example/ only if none owns it; read app/modules/README.md), leaving the loader and action as thin calls to its entry point. Each large UI section that takes its own props is another group: move it into a component the route imports.";
   if (/^app\/modules\/[^/]+\/lib\//.test(path))
-    return "Split the implementation into several files inside the same lib/ folder, one per concern. Callers keep importing the module's entry point, so nothing outside the module changes.";
+    return "Each group becomes its own file in the same lib/ folder; files inside a module may import each other freely. Callers keep importing the module's entry point, so nothing outside the module changes.";
   if (/^app\/modules\/[^/]+\/[^/]+\.tsx?$/.test(path))
-    return "An entry point should be small. Move the implementation into lib/ and keep only the public functions here, or expose a second small entry point.";
+    return "An entry point holds only the public functions. Move the implementation groups into lib/, or split the public functions into a second small entry point if callers use them separately.";
+  if (/^scripts\/seed/.test(path))
+    return "Separate data from the code that inserts it: each entity's content (courses, lessons, users and so on) becomes its own data file under scripts/seed/, and seed() becomes a short loop that imports them. Keep the deterministic random generator and the order of calls to it unchanged, so the seeded history stays identical.";
   if (/\.(md|mdx)$/.test(path))
-    return "Split by top-level heading into separate files and leave a one-line pointer to each in the original.";
-  if (/\.tsx?$/.test(path) || /\.m?js$/.test(path))
-    return "Split by concern: group the functions that change together into their own file and import them. Prefer several small files over one file with sections.";
-  return "Split the file by its natural sections into smaller files.";
+    return "Each top-level heading is a group: move it to its own file and leave a one-line pointer to it in the original.";
+  if (/\.(tsx?|m?js)$/.test(path))
+    return "Each group becomes its own file next to this one, imported where it is used.";
+  return "Each group becomes its own file.";
 };
 
 console.error(
@@ -72,9 +88,10 @@ console.error(
 console.error(
   "Why: an agent must read a whole file into its context to change any part of it. Past this size that costs context and attention on every edit, and a file this big is usually doing several jobs. The goal is files an agent can read alone and understand, so split by concern; a cut that only gets under the limit (part1/part2, stripped comments, denser lines) passes the check and misses the point.\n"
 );
+console.error(`${FIND_THE_SEAMS}\n`);
 for (const { path, tokens } of tooBig) {
   console.error(`  ${path}: ~${tokens} tokens`);
-  console.error(`    How to split: ${adviceFor(path)}\n`);
+  console.error(`    Where the groups go: ${adviceFor(path)}\n`);
 }
 console.error(
   "Split each file until every part is under the limit, run `npm run check`, stage the new files, and commit again. Do not bypass with --no-verify.\n"
