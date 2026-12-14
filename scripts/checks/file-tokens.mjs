@@ -1,9 +1,11 @@
 // Fails when a staged file is over MAX_TOKENS, and tells the agent how to split it.
-// Tokens are estimated as bytes / 4. Reads the staged blob, not the working tree.
-// Usage: node scripts/checks/file-tokens.mjs            (staged files)
-//        node scripts/checks/file-tokens.mjs <paths...> (given files)
+// Tokens are estimated as bytes / 4.
+// Usage: node scripts/checks/file-tokens.mjs            (staged blobs)
+//        node scripts/checks/file-tokens.mjs <paths...> (given files; lint-staged
+//        passes absolute paths after stashing unstaged changes)
 import { execFileSync } from "node:child_process";
 import { statSync } from "node:fs";
+import { relative } from "node:path";
 
 const MAX_TOKENS = 5000;
 const BYTES_PER_TOKEN = 4;
@@ -21,7 +23,10 @@ const git = (...args) =>
 
 const paths = process.argv.slice(2);
 const files = paths.length
-  ? paths.map((path) => ({ path, bytes: statSync(path).size }))
+  ? paths.map((path) => ({
+      path: relative(process.cwd(), path),
+      bytes: statSync(path).size,
+    }))
   : git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").map(
       (path) => ({
         path,
