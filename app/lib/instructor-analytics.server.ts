@@ -51,31 +51,31 @@ export type AnalyticsAsk = {
 
 type Period = { range: AnalyticsRange; now: Date };
 
-export type RevenueSummary = {
+type RevenueSummary = {
   grossCents: number;
   feeCents: number;
   netCents: number;
   purchaseCount: number;
 };
 
-export type RevenuePoint = {
+type RevenuePoint = {
   bucket: string;
   grossCents: number;
   netCents: number;
 };
 
-export type RevenueSeries = {
+type RevenueSeries = {
   granularity: "day" | "month";
   points: RevenuePoint[];
 };
 
-export type StudentRevenue = {
+type StudentRevenue = {
   userId: number;
   name: string;
   revenueCents: number;
 };
 
-export type TopBuyer = {
+type TopBuyer = {
   userId: number;
   name: string;
   email: string;
@@ -86,26 +86,26 @@ export type TopBuyer = {
   enrolled: boolean;
 };
 
-export type RatingSummary = {
+type RatingSummary = {
   average: number | null;
   count: number;
 };
 
-export type CourseProgressSummary = {
+type CourseProgressSummary = {
   enrolledCount: number;
   totalLessons: number;
   averageProgressPercent: number | null;
   finishedCount: number;
 };
 
-export type FunnelLesson = {
+type FunnelLesson = {
   lessonId: number;
   title: string;
   reachedCount: number;
   dropFromPrevious: number;
 };
 
-export type FunnelModule = {
+type FunnelModule = {
   moduleId: number;
   title: string;
   reachedCount: number;
@@ -113,12 +113,12 @@ export type FunnelModule = {
   lessons: FunnelLesson[];
 };
 
-export type CourseFunnel = {
+type CourseFunnel = {
   enrolledCount: number;
   modules: FunnelModule[];
 };
 
-export type QuizPassRate = {
+type QuizPassRate = {
   quizId: number;
   title: string;
   moduleTitle: string;
@@ -130,7 +130,7 @@ export type QuizPassRate = {
   averageBestScorePercent: number | null;
 };
 
-export type CountryRevenueRow = {
+type CountryRevenueRow = {
   country: string | null;
   purchaseCount: number;
   grossCents: number;
@@ -140,7 +140,7 @@ export type CountryRevenueRow = {
   discountPercent: number | null;
 };
 
-export type CourseCountryRevenue = {
+type CourseCountryRevenue = {
   grossCents: number;
   netCents: number;
   purchaseCount: number;
@@ -755,8 +755,6 @@ function getCourseRevenueByCountry(
     rows: breakdown,
   };
 }
-
-export type InstructorAnalytics = ReturnType<typeof getInstructorAnalytics>;
 
 export function getInstructorAnalytics(
   db: Db,

@@ -3,15 +3,7 @@ import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import type { Route } from "./+types/instructor.analytics";
 import { requireInstructorOrAdmin } from "~/lib/access.server";
 import { db } from "~/db";
-import {
-  getInstructorAnalytics,
-  type CourseCountryRevenue,
-  type CourseFunnel,
-  type CourseProgressSummary,
-  type FunnelLesson,
-  type QuizPassRate,
-  type RevenueSeries,
-} from "~/lib/instructor-analytics.server";
+import { getInstructorAnalytics } from "~/lib/instructor-analytics.server";
 import {
   ANALYTICS_RANGES,
   PLATFORM_FEE_PERCENT,
@@ -92,6 +84,14 @@ export async function loader({ request, url }: Route.LoaderArgs) {
     ),
   };
 }
+
+type LoaderData = Route.ComponentProps["loaderData"];
+type RevenueSeries = LoaderData["series"];
+type CourseProgressSummary = NonNullable<LoaderData["progress"]>;
+type CourseFunnel = NonNullable<LoaderData["funnel"]>;
+type FunnelLesson = CourseFunnel["modules"][number]["lessons"][number];
+type QuizPassRate = NonNullable<LoaderData["quizzes"]>[number];
+type CourseCountryRevenue = NonNullable<LoaderData["countries"]>;
 
 function MoneyCard({
   label,
