@@ -13,6 +13,7 @@ import {
   sql,
   sum,
 } from "drizzle-orm";
+import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
 import { alias, type SQLiteColumn } from "drizzle-orm/sqlite-core";
 import {
   CourseStatus,
@@ -33,21 +34,23 @@ import {
 } from "~/db/schema";
 import { rangeStart, splitRevenue, type AnalyticsRange } from "~/lib/analytics";
 import { getDiscountForCountry } from "~/lib/ppp";
-import type { Db } from "~/lib/refunds.server";
+import type * as schema from "~/db/schema";
 
 /** The signed-in Instructor or Platform Admin looking at the figures. */
 export type AnalyticsViewer = { userId: number; isPlatformAdmin: boolean };
 
 /**
- * What the page asked for. instructorId and courseId are requests, not
+ * What the page is filtered by. instructorId and courseId are requests, not
  * grants: only a Platform Admin may pick an Instructor, and a course the
  * viewer can't see is dropped.
  */
-export type AnalyticsAsk = {
+export type AnalyticsFilters = {
   range: AnalyticsRange;
   instructorId: number | null;
   courseId: number | null;
 };
+
+type Db = BetterSQLite3Database<typeof schema>;
 
 type Period = { range: AnalyticsRange; now: Date };
 
@@ -759,15 +762,15 @@ function getCourseRevenueByCountry(
 export function getInstructorAnalytics(
   db: Db,
   viewer: AnalyticsViewer,
-  ask: AnalyticsAsk,
+  filters: AnalyticsFilters,
   now: Date
 ) {
-  const period: Period = { range: ask.range, now };
+  const period: Period = { range: filters.range, now };
 
   // Instructors are pinned to their own figures; only a Platform Admin may
   // look elsewhere, and null means "every instructor".
   const instructorId = viewer.isPlatformAdmin
-    ? ask.instructorId
+    ? filters.instructorId
     : viewer.userId;
 
   // The selector lists every course the viewer owns rather than only the ones
@@ -779,13 +782,12 @@ export function getInstructorAnalytics(
     .orderBy(courses.title)
     .all();
 
-  const requestedCourseId = ask.courseId;
-  // Checked against the list rather than trusted: the id arrives in the URL,
-  // and an instructor may not read another instructor's funnel.
+  // Checked against the list rather than trusted: a filter is a request, not
+  // a grant, and an Instructor may not read another Instructor's funnel.
   const selectedCourseId = courseOptions.some(
-    (course) => course.courseId === requestedCourseId
+    (course) => course.courseId === filters.courseId
   )
-    ? requestedCourseId
+    ? filters.courseId
     : null;
 
   // Unanswered questions. A question qualifies when it is top-level, not
@@ -950,8 +952,8 @@ export function getInstructorAnalytics(
     audience,
     buyers: getTopBuyers(db, instructorId, period),
     ratings: getRatingSummary(db, instructorId, period),
-    range: ask.range,
-    isAdmin: viewer.isPlatformAdmin,
+    range: filters.range,
+    isPlatformAdmin: viewer.isPlatformAdmin,
     instructorId,
     selectedCourseId,
     summary,

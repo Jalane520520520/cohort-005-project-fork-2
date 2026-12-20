@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { eq } from "drizzle-orm";
 import { createTestDb, seedBaseData, type TestDb } from "~/test/setup";
 import * as schema from "~/db/schema";
 import { markdown } from "~/lib/text";
@@ -7,7 +6,7 @@ import { createComment, deleteComment } from "./comments.server";
 import { fakeNotifications } from "./notifications.fake.server";
 import {
   getInstructorAnalytics,
-  type AnalyticsAsk,
+  type AnalyticsFilters,
   type AnalyticsViewer,
 } from "./instructor-analytics.server";
 
@@ -26,7 +25,30 @@ beforeEach(() => {
   base = seedBaseData(db);
 });
 
-function addInstructorWithCourse(name: string) {
+function addCourse(
+  instructorId: number,
+  title: string,
+  status: schema.CourseStatus = schema.CourseStatus.Published
+) {
+  return db
+    .insert(schema.courses)
+    .values({
+      title,
+      slug: title.toLowerCase().replace(/\W+/g, "-"),
+      description: "A course",
+      salesCopy: markdown("Sales copy"),
+      instructorId,
+      categoryId: base.category.id,
+      status,
+    })
+    .returning()
+    .get();
+}
+
+function addInstructorWithCourse(
+  name: string,
+  status: schema.CourseStatus = schema.CourseStatus.Published
+) {
   const instructor = db
     .insert(schema.users)
     .values({
@@ -36,19 +58,7 @@ function addInstructorWithCourse(name: string) {
     })
     .returning()
     .get();
-  const course = db
-    .insert(schema.courses)
-    .values({
-      title: `${name}'s Course`,
-      slug: `${name.toLowerCase()}-course`,
-      description: "A course",
-      salesCopy: markdown("Sales copy"),
-      instructorId: instructor.id,
-      categoryId: base.category.id,
-      status: schema.CourseStatus.Published,
-    })
-    .returning()
-    .get();
+  const course = addCourse(instructor.id, `${name}'s Course`, status);
   return { instructor, course };
 }
 
@@ -88,7 +98,11 @@ function addPurchase(courseId: number, amountPaid: number, at: Date) {
     .run();
 }
 
-async function ask(lessonId: number, authorId: number, at: Date) {
+async function askDiscussionQuestion(
+  lessonId: number,
+  authorId: number,
+  at: Date
+) {
   const result = await createComment(
     db,
     authorId,
@@ -102,7 +116,11 @@ async function ask(lessonId: number, authorId: number, at: Date) {
   return result.comment;
 }
 
-async function reply(lessonId: number, questionId: number, authorId: number) {
+async function replyToQuestion(
+  lessonId: number,
+  questionId: number,
+  authorId: number
+) {
   const result = await createComment(
     db,
     authorId,
@@ -116,11 +134,14 @@ async function reply(lessonId: number, questionId: number, authorId: number) {
   return result.comment;
 }
 
-function analyticsFor(viewer: AnalyticsViewer, askFor: Partial<AnalyticsAsk>) {
+function analyticsFor(
+  viewer: AnalyticsViewer,
+  filters: Partial<AnalyticsFilters>
+) {
   return getInstructorAnalytics(
     db,
     viewer,
-    { range: "30d", instructorId: null, courseId: null, ...askFor },
+    { range: "30d", instructorId: null, courseId: null, ...filters },
     NOW
   );
 }
@@ -134,12 +155,9 @@ describe("getInstructorAnalytics", () => {
     it("pins an Instructor to their own figures, whoever they ask for", () => {
       const other = addInstructorWithCourse("Other");
 
-      const result = getInstructorAnalytics(
-        db,
-        { userId: base.instructor.id, isPlatformAdmin: false },
-        { range: "30d", instructorId: other.instructor.id, courseId: null },
-        NOW
-      );
+      const result = analyticsFor(asInstructor(), {
+        instructorId: other.instructor.id,
+      });
 
       expect(result.instructorId).toBe(base.instructor.id);
       expect(result.courseOptions).toEqual([
@@ -229,7 +247,7 @@ describe("getInstructorAnalytics", () => {
   describe("unanswered Discussion Questions", () => {
     it("counts a Student's question nobody has answered", async () => {
       const lesson = addLesson(base.course.id);
-      await ask(lesson.id, base.user.id, daysBefore(1));
+      await askDiscussionQuestion(lesson.id, base.user.id, daysBefore(1));
 
       const result = analyticsFor(asInstructor(), {});
 
@@ -238,8 +256,12 @@ describe("getInstructorAnalytics", () => {
 
     it("stops counting a question once the course's Instructor replies", async () => {
       const lesson = addLesson(base.course.id);
-      const question = await ask(lesson.id, base.user.id, daysBefore(1));
-      await reply(lesson.id, question.id, base.instructor.id);
+      const question = await askDiscussionQuestion(
+        lesson.id,
+        base.user.id,
+        daysBefore(1)
+      );
+      await replyToQuestion(lesson.id, question.id, base.instructor.id);
 
       const result = analyticsFor(asInstructor(), {});
 
@@ -248,8 +270,16 @@ describe("getInstructorAnalytics", () => {
 
     it("counts the question again when the Instructor's reply is deleted", async () => {
       const lesson = addLesson(base.course.id);
-      const question = await ask(lesson.id, base.user.id, daysBefore(1));
-      const answer = await reply(lesson.id, question.id, base.instructor.id);
+      const question = await askDiscussionQuestion(
+        lesson.id,
+        base.user.id,
+        daysBefore(1)
+      );
+      const answer = await replyToQuestion(
+        lesson.id,
+        question.id,
+        base.instructor.id
+      );
       await deleteComment(
         db,
         answer.id,
@@ -266,7 +296,7 @@ describe("getInstructorAnalytics", () => {
 
     it("leaves out a question the Instructor asked themselves", async () => {
       const lesson = addLesson(base.course.id);
-      await ask(lesson.id, base.instructor.id, daysBefore(1));
+      await askDiscussionQuestion(lesson.id, base.instructor.id, daysBefore(1));
 
       const result = analyticsFor(asInstructor(), {});
 
@@ -275,7 +305,7 @@ describe("getInstructorAnalytics", () => {
 
     it("still reports a question older than the range, as older", async () => {
       const lesson = addLesson(base.course.id);
-      await ask(lesson.id, base.user.id, daysBefore(40));
+      await askDiscussionQuestion(lesson.id, base.user.id, daysBefore(40));
 
       const result = analyticsFor(asInstructor(), { range: "30d" });
 
@@ -285,19 +315,7 @@ describe("getInstructorAnalytics", () => {
 
   describe("revenue", () => {
     it("lists only the viewer's courses, biggest earner first", () => {
-      const second = db
-        .insert(schema.courses)
-        .values({
-          title: "Second Course",
-          slug: "second-course",
-          description: "Another course",
-          salesCopy: markdown("Sales copy"),
-          instructorId: base.instructor.id,
-          categoryId: base.category.id,
-          status: schema.CourseStatus.Published,
-        })
-        .returning()
-        .get();
+      const second = addCourse(base.instructor.id, "Second Course");
       const other = addInstructorWithCourse("Other");
       addPurchase(base.course.id, 2_000, daysBefore(1));
       addPurchase(second.id, 9_000, daysBefore(1));
@@ -314,11 +332,10 @@ describe("getInstructorAnalytics", () => {
 
   describe("the publish-your-first-course prompt", () => {
     it("shows for an Instructor with no Published course", () => {
-      const draft = addInstructorWithCourse("Drafty");
-      db.update(schema.courses)
-        .set({ status: schema.CourseStatus.Draft })
-        .where(eq(schema.courses.id, draft.course.id))
-        .run();
+      const draft = addInstructorWithCourse(
+        "Drafty",
+        schema.CourseStatus.Draft
+      );
 
       const result = analyticsFor(
         { userId: draft.instructor.id, isPlatformAdmin: false },
