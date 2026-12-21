@@ -134,8 +134,6 @@ async function loadFullLesson(
     lesson,
     contentHtml: lesson.content ? await renderMarkdown(lesson.content) : null,
     currentUserId,
-    // Progress is recorded only for people who can take the course, so a
-    // Student under a Country Lock gets none.
     ...(userId && canTake
       ? visitLesson(userId, course.id, lesson)
       : NO_PROGRESS),
@@ -163,9 +161,6 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   const { lessonId } = parseParams(params, lessonParamsSchema);
   const page = requireLessonPage(course.id, lessonId);
 
-  // Someone who can't view the content gets the lesson's title, its module and
-  // the course outline — never the body, video or quiz — plus the reason, so
-  // the page can show the right call to action.
   if (!view.allowed) {
     return {
       view: "locked" as const,
