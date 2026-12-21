@@ -126,7 +126,6 @@
     {
       "files": [
         "app/routes/courses.$slug.$moduleId.tsx",
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
         "app/routes/instructor.$courseId.lessons.$lessonId.quiz.tsx",
         "app/routes/instructor.$courseId.lessons.$lessonId.tsx",
         "app/routes/instructor.$courseId.modules.$moduleId.tsx"

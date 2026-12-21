@@ -49,7 +49,27 @@ import { LockedLesson } from "~/components/lesson-locked";
 import { renderMarkdown } from "~/lib/markdown.server";
 import { data, isRouteErrorResponse } from "react-router";
 import { z } from "zod";
-import { parseFormData } from "~/lib/validation";
+import { parseFormData, parseParams } from "~/lib/validation";
+
+const idSchema = z.coerce.number().int().positive();
+
+const lessonParamsSchema = z.object({ lessonId: idSchema });
+
+const submitQuizSchema = z.object({ quizId: idSchema });
+
+/** Answers arrive as fields named "question-{questionId}" holding an option id. */
+function parseSelectedAnswers(formData: FormData): Record<number, number> {
+  const selected: Record<number, number> = {};
+  for (const [key, value] of formData.entries()) {
+    if (!key.startsWith("question-")) continue;
+    const questionId = idSchema.safeParse(key.slice("question-".length));
+    const optionId = idSchema.safeParse(value);
+    if (questionId.success && optionId.success) {
+      selected[questionId.data] = optionId.data;
+    }
+  }
+  return selected;
+}
 
 const createCommentSchema = z.object({
   intent: z.literal("create-comment"),
@@ -138,7 +158,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 
   const { course, person, enrolled, view, take, manage } = decisions;
   const currentUserId = person?.id ?? null;
-  const lessonId = Number(params.lessonId);
+  const { lessonId } = parseParams(params, lessonParamsSchema);
 
   const courseWithDetails = getCourseWithDetails(course.id);
   const lesson = getLessonById(lessonId);
@@ -322,7 +342,7 @@ export async function action({ params, request }: Route.ActionArgs) {
     ref
   );
   const currentUserId = person.id;
-  const lessonId = Number(params.lessonId);
+  const { lessonId } = parseParams(params, lessonParamsSchema);
 
   if (
     intent === "create-comment" ||
@@ -434,25 +454,15 @@ export async function action({ params, request }: Route.ActionArgs) {
   }
 
   if (intent === "submit-quiz") {
-    const quizId = Number(formData.get("quizId"));
-    if (isNaN(quizId)) {
+    const parsed = parseFormData(formData, submitQuizSchema);
+    if (!parsed.success) {
       throw data("Invalid quiz ID", { status: 400 });
     }
+    const { quizId } = parsed.data;
     if (!getQuizInLesson(db, quizId, lessonId)) {
       throw data("Quiz not found", { status: 404 });
     }
-
-    // Collect answers: form fields named "question-{questionId}" with value = optionId
-    const selectedAnswers: Record<number, number> = {};
-    for (const [key, value] of formData.entries()) {
-      if (key.startsWith("question-")) {
-        const questionId = Number(key.replace("question-", ""));
-        const optionId = Number(value);
-        if (!isNaN(questionId) && !isNaN(optionId)) {
-          selectedAnswers[questionId] = optionId;
-        }
-      }
-    }
+    const selectedAnswers = parseSelectedAnswers(formData);
 
     const result = computeResult(db, {
       userId: currentUserId,
