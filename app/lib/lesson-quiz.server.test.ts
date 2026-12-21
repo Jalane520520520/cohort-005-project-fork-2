@@ -8,6 +8,7 @@ import {
   getQuizByLessonId,
   getQuizInLesson,
   getQuizWithQuestions,
+  getStudentQuiz,
 } from "./lesson-quiz.server";
 
 let db: TestDb;
@@ -266,5 +267,39 @@ describe("the best attempt", () => {
 
     expect(getBestAttempt(db, base.user.id, quiz.id)?.id).toBe(best?.attemptId);
     expect(getBestAttempt(db, base.instructor.id, quiz.id)).toBeUndefined();
+  });
+});
+
+describe("the quiz a Student sees", () => {
+  it("has no answers in it, and no best attempt before the first", () => {
+    const { quiz, multipleChoice } = insertQuiz();
+
+    const seen = getStudentQuiz(db, lessonId, base.user.id);
+
+    expect(seen.quiz?.id).toBe(quiz.id);
+    expect(seen.quiz?.questions[0].options).toEqual([
+      { id: multipleChoice.optionIds[0], optionText: "A" },
+      { id: multipleChoice.optionIds[1], optionText: "B" },
+      { id: multipleChoice.optionIds[2], optionText: "C" },
+    ]);
+    expect(seen.bestAttempt).toBeNull();
+  });
+
+  it("carries the Student's best score once they have one", () => {
+    const { quiz, trueFalse } = insertQuiz();
+    submit(quiz.id, { [trueFalse.id]: trueFalse.optionIds[0] });
+
+    expect(getStudentQuiz(db, lessonId, base.user.id).bestAttempt).toEqual({
+      score: 0.5,
+      passed: false,
+    });
+    expect(getStudentQuiz(db, lessonId, null).bestAttempt).toBeNull();
+  });
+
+  it("is empty for a lesson without a quiz", () => {
+    expect(getStudentQuiz(db, lessonId, base.user.id)).toEqual({
+      quiz: null,
+      bestAttempt: null,
+    });
   });
 });
