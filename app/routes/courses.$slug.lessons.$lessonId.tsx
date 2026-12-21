@@ -7,7 +7,7 @@ import {
 } from "~/modules/permissions/course-permissions.server";
 import type { Person } from "~/modules/permissions/person.server";
 import { isBookmarked } from "~/lib/bookmarks.server";
-import { getNote } from "~/lib/notes.server";
+import { getNote } from "~/modules/lesson-notes/index.server";
 import {
   adjacentLessons,
   getCourseWithDetails,

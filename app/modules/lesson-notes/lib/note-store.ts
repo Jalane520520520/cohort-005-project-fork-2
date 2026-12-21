@@ -3,11 +3,8 @@ import * as schema from "~/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 import { courses, lessons, modules, notes } from "~/db/schema";
 import { savedLessonColumns } from "~/lib/saved-lesson.server";
-import { MAX_NOTE_LENGTH, normaliseNoteBody } from "~/lib/notes";
+import { MAX_NOTE_LENGTH, normaliseNoteBody } from "./note-body";
 import { plainText } from "~/lib/text";
-
-// Nothing outside the owning Student's Lesson page and Saved page may read a
-// Note body: no Instructor or Platform Admin view.
 
 export type Db = BetterSQLite3Database<typeof schema>;
 
@@ -34,11 +31,11 @@ export type SaveNoteResult =
  * Writes the Student's Note on the Lesson. Saving again replaces the body and
  * moves `updatedAt` on; `createdAt` stays where it was.
  */
+export type NoteWrite = { studentId: number; lessonId: number; body: string };
+
 export function saveNote(
   db: Db,
-  studentId: number,
-  lessonId: number,
-  body: string,
+  { studentId, lessonId, body }: NoteWrite,
   now: Date
 ): SaveNoteResult {
   const trimmed = plainText(normaliseNoteBody(body));

@@ -138,7 +138,6 @@
     {
       "files": [
         "app/lib/comments.server.test.ts",
-        "app/lib/refunds.server.test.ts",
         "app/lib/refunds.server.ts",
         "app/modules/instructor-analytics/lib/instructor-analytics.ts",
         "app/modules/instructor-analytics/tests/instructor-analytics.test.ts",
@@ -217,7 +216,6 @@
         "app/lib/bookmarks.server.ts",
         "app/lib/comments.server.ts",
         "app/lib/enrollments.server.ts",
-        "app/lib/notes.server.ts",
         "app/lib/notification-preferences.server.ts",
         "app/lib/ppp.ts",
         "app/lib/refunds.server.ts",

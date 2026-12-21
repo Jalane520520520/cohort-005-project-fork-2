@@ -5,9 +5,9 @@ import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
 import { cn, formatRelativeTime } from "~/lib/utils";
-import { EMPTY_NOTE_MESSAGE } from "~/lib/notes";
 import {
   describeNoteDraft,
+  EMPTY_NOTE_MESSAGE,
   type NoteDraftStatus,
 } from "~/modules/lesson-notes";
 import type { LessonLoaderData } from "~/routes/courses.$slug.lessons.$lessonId";

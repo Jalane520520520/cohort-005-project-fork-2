@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeNoteDraft } from "~/modules/lesson-notes";
-import { MAX_NOTE_LENGTH } from "~/lib/notes";
+import { describeNoteDraft, MAX_NOTE_LENGTH } from "~/modules/lesson-notes";
 
 describe("describeNoteDraft", () => {
   it("opens Save for a new note with text in it", () => {

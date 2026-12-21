@@ -8,8 +8,8 @@ import {
 } from "~/lib/comments.server";
 import { defaultNotifications } from "~/lib/notifications.server";
 import { toggleBookmark } from "~/lib/bookmarks.server";
-import { saveNote } from "~/lib/notes.server";
-import { EMPTY_NOTE_MESSAGE, MAX_NOTE_LENGTH } from "~/lib/notes";
+import { saveNote } from "~/modules/lesson-notes/index.server";
+import { EMPTY_NOTE_MESSAGE, MAX_NOTE_LENGTH } from "~/modules/lesson-notes";
 import { getCommentById, markLessonComplete } from "~/lib/lesson-page.server";
 import { computeResult, getQuizInLesson } from "~/lib/lesson-quiz.server";
 import { parseFormData } from "~/lib/validation";
@@ -163,7 +163,11 @@ function saveLessonNote({ formData, userId, lessonId }: LessonActionContext) {
   if (!parsed.success) {
     return { ok: false, error: parsed.errors.body };
   }
-  const saved = saveNote(db, userId, lessonId, parsed.data.body, new Date());
+  const saved = saveNote(
+    db,
+    { studentId: userId, lessonId, body: parsed.data.body },
+    new Date()
+  );
   if (!saved.ok) return saved;
   return { ok: true };
 }

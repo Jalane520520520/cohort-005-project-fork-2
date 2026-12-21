@@ -1,4 +1,4 @@
-import { MAX_NOTE_LENGTH, normaliseNoteBody } from "~/lib/notes";
+import { MAX_NOTE_LENGTH, normaliseNoteBody } from "./note-body";
 
 export type NoteDraftStatus = {
   /** Characters the server would store: the normalised draft. */

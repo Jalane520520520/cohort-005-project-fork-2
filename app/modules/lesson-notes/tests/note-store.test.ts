@@ -3,7 +3,11 @@ import { createTestDb, seedBaseData, type TestDb } from "~/test/setup";
 import * as schema from "~/db/schema";
 import { UserRole } from "~/db/schema";
 import { plainText } from "~/lib/text";
-import { getNote, listNotes, saveNote } from "./notes.server";
+import {
+  getNote,
+  listNotes,
+  saveNote,
+} from "~/modules/lesson-notes/index.server";
 
 const NOW = new Date(2026, 9, 6, 12, 0, 0);
 
@@ -37,7 +41,15 @@ beforeEach(() => {
 
 describe("saving a Note", () => {
   it("writes a Note with the body trimmed", () => {
-    saveNote(db, base.user.id, lessonIds[0], "  Rewatch at 4:20  ", NOW);
+    saveNote(
+      db,
+      {
+        studentId: base.user.id,
+        lessonId: lessonIds[0],
+        body: "  Rewatch at 4:20  ",
+      },
+      NOW
+    );
 
     expect(getNote(db, base.user.id, lessonIds[0])).toMatchObject({
       body: "Rewatch at 4:20",
@@ -47,12 +59,22 @@ describe("saving a Note", () => {
   });
 
   it("replaces the body and moves the last-edited time on when saved again", () => {
-    saveNote(db, base.user.id, lessonIds[0], "First thought", NOW);
     saveNote(
       db,
-      base.user.id,
-      lessonIds[0],
-      "Second thought",
+      {
+        studentId: base.user.id,
+        lessonId: lessonIds[0],
+        body: "First thought",
+      },
+      NOW
+    );
+    saveNote(
+      db,
+      {
+        studentId: base.user.id,
+        lessonId: lessonIds[0],
+        body: "Second thought",
+      },
       minutesAfterNow(5)
     );
 
@@ -64,8 +86,24 @@ describe("saving a Note", () => {
   });
 
   it("never leaves a Student with two Notes on the same Lesson", () => {
-    saveNote(db, base.user.id, lessonIds[0], "First thought", NOW);
-    saveNote(db, base.user.id, lessonIds[0], "Second thought", NOW);
+    saveNote(
+      db,
+      {
+        studentId: base.user.id,
+        lessonId: lessonIds[0],
+        body: "First thought",
+      },
+      NOW
+    );
+    saveNote(
+      db,
+      {
+        studentId: base.user.id,
+        lessonId: lessonIds[0],
+        body: "Second thought",
+      },
+      NOW
+    );
 
     expect(listNotes(db, base.user.id)).toHaveLength(1);
     expect(() =>
@@ -82,7 +120,15 @@ describe("saving a Note", () => {
 
   it("accepts a Note of exactly 2000 characters", () => {
     expect(
-      saveNote(db, base.user.id, lessonIds[0], "a".repeat(2000), NOW)
+      saveNote(
+        db,
+        {
+          studentId: base.user.id,
+          lessonId: lessonIds[0],
+          body: "a".repeat(2000),
+        },
+        NOW
+      )
     ).toMatchObject({
       ok: true,
     });
@@ -90,7 +136,15 @@ describe("saving a Note", () => {
 
   it("refuses a Note over 2000 characters", () => {
     expect(
-      saveNote(db, base.user.id, lessonIds[0], "a".repeat(2001), NOW)
+      saveNote(
+        db,
+        {
+          studentId: base.user.id,
+          lessonId: lessonIds[0],
+          body: "a".repeat(2001),
+        },
+        NOW
+      )
     ).toEqual({
       ok: false,
       error: "Note must be 2000 characters or fewer",
@@ -99,7 +153,13 @@ describe("saving a Note", () => {
   });
 
   it("refuses a Note that is only whitespace", () => {
-    expect(saveNote(db, base.user.id, lessonIds[0], "   ", NOW)).toEqual({
+    expect(
+      saveNote(
+        db,
+        { studentId: base.user.id, lessonId: lessonIds[0], body: "   " },
+        NOW
+      )
+    ).toEqual({
       ok: false,
       error: "Write something before saving your note",
     });
@@ -108,9 +168,11 @@ describe("saving a Note", () => {
   it("keeps the body exactly as typed, Markdown characters included", () => {
     saveNote(
       db,
-      base.user.id,
-      lessonIds[0],
-      "# not a heading\n*not bold*",
+      {
+        studentId: base.user.id,
+        lessonId: lessonIds[0],
+        body: "# not a heading\n*not bold*",
+      },
       NOW
     );
 
@@ -131,16 +193,30 @@ describe("listing Notes", () => {
       })
       .returning()
       .get();
-    saveNote(db, base.user.id, lessonIds[0], "On lesson 1", NOW);
-    saveNote(db, base.user.id, lessonIds[1], "On lesson 2", minutesAfterNow(5));
     saveNote(
       db,
-      base.user.id,
-      lessonIds[0],
-      "On lesson 1, edited",
+      { studentId: base.user.id, lessonId: lessonIds[0], body: "On lesson 1" },
+      NOW
+    );
+    saveNote(
+      db,
+      { studentId: base.user.id, lessonId: lessonIds[1], body: "On lesson 2" },
+      minutesAfterNow(5)
+    );
+    saveNote(
+      db,
+      {
+        studentId: base.user.id,
+        lessonId: lessonIds[0],
+        body: "On lesson 1, edited",
+      },
       minutesAfterNow(10)
     );
-    saveNote(db, other.id, lessonIds[0], "Someone else's", minutesAfterNow(15));
+    saveNote(
+      db,
+      { studentId: other.id, lessonId: lessonIds[0], body: "Someone else's" },
+      minutesAfterNow(15)
+    );
 
     expect(listNotes(db, base.user.id)).toMatchObject([
       {
