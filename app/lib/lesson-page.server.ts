@@ -352,3 +352,72 @@ export function flattenCourseLessons(course: {
   }
   return flat;
 }
+
+export type LearnerProgress = {
+  lessonStatus: string | null;
+  lastWatchPosition: number;
+  watchProgress: number;
+  lessonProgressMap: Record<number, string>;
+};
+
+export const NO_PROGRESS: LearnerProgress = {
+  lessonStatus: null,
+  lastWatchPosition: 0,
+  watchProgress: 0,
+  lessonProgressMap: {},
+};
+
+type VisitedLesson = {
+  id: number;
+  videoUrl: string | null;
+  durationMinutes: number | null;
+};
+
+function readWatchState(userId: number, lesson: VisitedLesson) {
+  if (!lesson.videoUrl) return { lastWatchPosition: 0, watchProgress: 0 };
+  const videoDurationSeconds = (lesson.durationMinutes ?? 0) * 60;
+  return {
+    lastWatchPosition: getLastWatchPosition(userId, lesson.id),
+    watchProgress:
+      videoDurationSeconds > 0
+        ? calculateWatchProgress(userId, lesson.id, videoDurationSeconds)
+        : 0,
+  };
+}
+
+/**
+ * Marks the lesson in progress for this learner, then reads their progress
+ * through the course and their place in the lesson's video.
+ */
+export function visitLesson(
+  userId: number,
+  courseId: number,
+  lesson: VisitedLesson
+): LearnerProgress {
+  markLessonInProgress(userId, lesson.id);
+  const lessonProgressMap: Record<number, string> = {};
+  for (const record of getLessonProgressForCourse(userId, courseId)) {
+    lessonProgressMap[record.lessonId] = record.status;
+  }
+  return {
+    lessonStatus: getLessonProgress(userId, lesson.id)?.status ?? null,
+    lessonProgressMap,
+    ...readWatchState(userId, lesson),
+  };
+}
+
+/** The lessons either side of this one, across module boundaries. */
+export function adjacentLessons(
+  course: Parameters<typeof flattenCourseLessons>[0],
+  lessonId: number
+) {
+  const allLessons = flattenCourseLessons(course);
+  const currentIndex = allLessons.findIndex((l) => l.id === lessonId);
+  return {
+    prevLesson: currentIndex > 0 ? allLessons[currentIndex - 1] : null,
+    nextLesson:
+      currentIndex < allLessons.length - 1
+        ? allLessons[currentIndex + 1]
+        : null,
+  };
+}

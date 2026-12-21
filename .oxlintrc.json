@@ -180,7 +180,6 @@
         "app/routes/admin.refunds.tsx",
         "app/routes/admin.users.tsx",
         "app/routes/courses.$slug.$moduleId.tsx",
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
         "app/routes/courses.$slug.purchase.tsx",
         "app/routes/courses.$slug.tsx",
         "app/routes/courses.$slug.welcome.tsx",
@@ -245,10 +244,7 @@
       }
     },
     {
-      "files": [
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
-        "request-logger/render.ts"
-      ],
+      "files": ["request-logger/render.ts"],
       "rules": {
         "max-depth": "off"
       }

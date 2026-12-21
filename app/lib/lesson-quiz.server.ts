@@ -8,7 +8,7 @@ import {
   quizAnswers,
   QuestionType,
 } from "~/db/schema";
-import type { QuestionResult, QuizResult } from "~/lib/lesson-quiz";
+import type { LessonQuiz, QuestionResult, QuizResult } from "~/lib/lesson-quiz";
 import { and, desc, eq, inArray } from "drizzle-orm";
 
 export type Db = BetterSQLite3Database<typeof schema>;
@@ -70,6 +70,46 @@ export function getBestAttempt(db: Db, userId: number, quizId: number) {
     .orderBy(desc(quizAttempts.score))
     .limit(1)
     .get();
+}
+
+/** The lesson's quiz without its answers, so they never reach the client. */
+function withoutAnswers(
+  quiz: NonNullable<ReturnType<typeof getQuizWithQuestions>>
+): LessonQuiz {
+  return {
+    id: quiz.id,
+    title: quiz.title,
+    passingScore: quiz.passingScore,
+    questions: quiz.questions.map((q) => ({
+      id: q.id,
+      questionText: q.questionText,
+      questionType: q.questionType,
+      position: q.position,
+      options: q.options.map((o) => ({ id: o.id, optionText: o.optionText })),
+    })),
+  };
+}
+
+export type StudentQuiz = {
+  quiz: LessonQuiz | null;
+  bestAttempt: { score: number; passed: boolean } | null;
+};
+
+/** The lesson's quiz as a Student sees it, with their best attempt so far. */
+export function getStudentQuiz(
+  db: Db,
+  lessonId: number,
+  userId: number | null
+): StudentQuiz {
+  const quizRecord = getQuizByLessonId(db, lessonId);
+  if (!quizRecord) return { quiz: null, bestAttempt: null };
+
+  const quiz = getQuizWithQuestions(db, quizRecord.id);
+  const best = userId ? getBestAttempt(db, userId, quizRecord.id) : undefined;
+  return {
+    quiz: quiz ? withoutAnswers(quiz) : null,
+    bestAttempt: best ? { score: best.score, passed: best.passed } : null,
+  };
 }
 
 function calculateGrade(score: number): string {
