@@ -1,38 +1,11 @@
-import { markdown, type Markdown } from "~/lib/text";
-import { db } from "~/db";
-import {
-  categories,
-  comments,
-  courses,
-  lessonProgress,
-  lessons,
-  modules,
-  users,
-  videoWatchEvents,
-  LessonProgressStatus,
-  UserRole,
-} from "~/db/schema";
-import { and, asc, desc, eq, or, sql } from "drizzle-orm";
+import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
+import * as schema from "~/db/schema";
+import { categories, courses, lessons, modules, users } from "~/db/schema";
+import { eq, or } from "drizzle-orm";
 
-type CommentAuthor = {
-  id: number;
-  name: string;
-  avatarUrl: string | null;
-  isInstructor: boolean;
-  isPlatformAdmin: boolean;
-};
+export type Db = BetterSQLite3Database<typeof schema>;
 
-export type ThreadComment = {
-  id: number;
-  body: Markdown;
-  createdAt: string;
-  editedAt: string | null;
-  deleted: boolean;
-  author: CommentAuthor;
-  replies: ThreadComment[];
-};
-
-export function getCourseWithDetails(id: number) {
+export function getCourseWithDetails(db: Db, id: number) {
   const course = db
     .select({
       id: courses.id,
@@ -61,10 +34,10 @@ export function getCourseWithDetails(id: number) {
 
   if (!course) return null;
 
-  return { ...course, modules: getModulesWithLessons(id) };
+  return { ...course, modules: getModulesWithLessons(db, id) };
 }
 
-function getModulesWithLessons(courseId: number) {
+function getModulesWithLessons(db: Db, courseId: number) {
   const courseModules = db
     .select()
     .from(modules)
@@ -90,238 +63,16 @@ function getModulesWithLessons(courseId: number) {
   }));
 }
 
-export function getLessonById(id: number) {
+export function getLessonById(db: Db, id: number) {
   return db.select().from(lessons).where(eq(lessons.id, id)).get();
 }
 
-export function getModuleById(id: number) {
+export function getModuleById(db: Db, id: number) {
   return db.select().from(modules).where(eq(modules.id, id)).get();
 }
 
-export function getUserById(id: number) {
+export function getUserById(db: Db, id: number) {
   return db.select().from(users).where(eq(users.id, id)).get();
-}
-
-export function getLessonProgress(userId: number, lessonId: number) {
-  return db
-    .select()
-    .from(lessonProgress)
-    .where(
-      and(
-        eq(lessonProgress.userId, userId),
-        eq(lessonProgress.lessonId, lessonId)
-      )
-    )
-    .get();
-}
-
-export function getLessonProgressForCourse(userId: number, courseId: number) {
-  const courseModules = db
-    .select({ id: modules.id })
-    .from(modules)
-    .where(eq(modules.courseId, courseId))
-    .all();
-
-  if (courseModules.length === 0) return [];
-
-  const courseLessons = db
-    .select({ id: lessons.id })
-    .from(lessons)
-    .where(or(...courseModules.map((m) => eq(lessons.moduleId, m.id))))
-    .all();
-
-  if (courseLessons.length === 0) return [];
-
-  return db
-    .select()
-    .from(lessonProgress)
-    .where(
-      and(
-        eq(lessonProgress.userId, userId),
-        or(...courseLessons.map((l) => eq(lessonProgress.lessonId, l.id)))
-      )
-    )
-    .all();
-}
-
-export function markLessonComplete(
-  userId: number,
-  lessonId: number,
-  now: Date
-) {
-  const existing = getLessonProgress(userId, lessonId);
-
-  if (existing) {
-    return db
-      .update(lessonProgress)
-      .set({
-        status: LessonProgressStatus.Completed,
-        completedAt: now.toISOString(),
-      })
-      .where(eq(lessonProgress.id, existing.id))
-      .returning()
-      .get();
-  }
-
-  return db
-    .insert(lessonProgress)
-    .values({
-      userId,
-      lessonId,
-      status: LessonProgressStatus.Completed,
-      completedAt: now.toISOString(),
-    })
-    .returning()
-    .get();
-}
-
-export function markLessonInProgress(userId: number, lessonId: number) {
-  const existing = getLessonProgress(userId, lessonId);
-
-  if (existing) {
-    if (existing.status === LessonProgressStatus.Completed) {
-      return existing;
-    }
-    return db
-      .update(lessonProgress)
-      .set({ status: LessonProgressStatus.InProgress })
-      .where(eq(lessonProgress.id, existing.id))
-      .returning()
-      .get();
-  }
-
-  return db
-    .insert(lessonProgress)
-    .values({
-      userId,
-      lessonId,
-      status: LessonProgressStatus.InProgress,
-    })
-    .returning()
-    .get();
-}
-
-export function getLastWatchPosition(userId: number, lessonId: number) {
-  const lastEvent = db
-    .select()
-    .from(videoWatchEvents)
-    .where(
-      and(
-        eq(videoWatchEvents.userId, userId),
-        eq(videoWatchEvents.lessonId, lessonId)
-      )
-    )
-    .orderBy(desc(videoWatchEvents.createdAt))
-    .limit(1)
-    .get();
-
-  return lastEvent?.positionSeconds ?? 0;
-}
-
-export function calculateWatchProgress(
-  userId: number,
-  lessonId: number,
-  videoDurationSeconds: number
-) {
-  if (videoDurationSeconds <= 0) return 0;
-
-  const result = db
-    .select({ maxPos: sql<number>`max(${videoWatchEvents.positionSeconds})` })
-    .from(videoWatchEvents)
-    .where(
-      and(
-        eq(videoWatchEvents.userId, userId),
-        eq(videoWatchEvents.lessonId, lessonId)
-      )
-    )
-    .get();
-
-  const maxPosition = result?.maxPos ?? 0;
-
-  return Math.min(Math.round((maxPosition / videoDurationSeconds) * 100), 100);
-}
-
-export function getCourseForLesson(lessonId: number) {
-  return db
-    .select({
-      courseId: courses.id,
-      courseTitle: courses.title,
-      courseSlug: courses.slug,
-      instructorId: courses.instructorId,
-    })
-    .from(lessons)
-    .innerJoin(modules, eq(lessons.moduleId, modules.id))
-    .innerJoin(courses, eq(modules.courseId, courses.id))
-    .where(eq(lessons.id, lessonId))
-    .get();
-}
-
-export function getCommentById(commentId: number) {
-  return db.select().from(comments).where(eq(comments.id, commentId)).get();
-}
-
-function getThreadRows(lessonId: number) {
-  return db
-    .select({
-      id: comments.id,
-      body: comments.body,
-      parentId: comments.parentId,
-      createdAt: comments.createdAt,
-      editedAt: comments.editedAt,
-      deletedAt: comments.deletedAt,
-      authorId: users.id,
-      authorName: users.name,
-      authorAvatarUrl: users.avatarUrl,
-      authorRole: users.role,
-    })
-    .from(comments)
-    .innerJoin(users, eq(comments.userId, users.id))
-    .where(eq(comments.lessonId, lessonId))
-    .orderBy(asc(comments.createdAt), asc(comments.id))
-    .all();
-}
-
-export function getLessonThread(lessonId: number): ThreadComment[] {
-  const course = getCourseForLesson(lessonId);
-  if (!course) return [];
-
-  const rows = getThreadRows(lessonId);
-
-  const toThreadComment = (row: (typeof rows)[number]): ThreadComment => {
-    const deleted = row.deletedAt !== null;
-    return {
-      id: row.id,
-      body: deleted ? markdown("") : row.body,
-      createdAt: row.createdAt,
-      editedAt: deleted ? null : row.editedAt,
-      deleted,
-      author: {
-        id: row.authorId,
-        name: row.authorName,
-        avatarUrl: row.authorAvatarUrl,
-        isInstructor: row.authorId === course.instructorId,
-        isPlatformAdmin: row.authorRole === UserRole.Admin,
-      },
-      replies: [],
-    };
-  };
-
-  const topLevel: ThreadComment[] = [];
-  const byId = new Map<number, ThreadComment>();
-
-  for (const row of rows) {
-    if (row.parentId !== null) continue;
-    const comment = toThreadComment(row);
-    byId.set(comment.id, comment);
-    topLevel.push(comment);
-  }
-
-  for (const row of rows) {
-    if (row.parentId === null || row.deletedAt !== null) continue;
-    byId.get(row.parentId)?.replies.push(toThreadComment(row));
-  }
-
-  return topLevel.filter((c) => !c.deleted || c.replies.length > 0);
 }
 
 type FlatLesson = {
@@ -351,60 +102,6 @@ export function flattenCourseLessons(course: {
   }
   return flat;
 }
-
-export type LearnerProgress = {
-  lessonStatus: string | null;
-  lastWatchPosition: number;
-  watchProgress: number;
-  lessonProgressMap: Record<number, string>;
-};
-
-export const NO_PROGRESS: LearnerProgress = {
-  lessonStatus: null,
-  lastWatchPosition: 0,
-  watchProgress: 0,
-  lessonProgressMap: {},
-};
-
-type VisitedLesson = {
-  id: number;
-  videoUrl: string | null;
-  durationMinutes: number | null;
-};
-
-function readWatchState(userId: number, lesson: VisitedLesson) {
-  if (!lesson.videoUrl) return { lastWatchPosition: 0, watchProgress: 0 };
-  const videoDurationSeconds = (lesson.durationMinutes ?? 0) * 60;
-  return {
-    lastWatchPosition: getLastWatchPosition(userId, lesson.id),
-    watchProgress:
-      videoDurationSeconds > 0
-        ? calculateWatchProgress(userId, lesson.id, videoDurationSeconds)
-        : 0,
-  };
-}
-
-/**
- * Marks the lesson in progress for this learner, then reads their progress
- * through the course and their place in the lesson's video.
- */
-export function visitLesson(
-  userId: number,
-  courseId: number,
-  lesson: VisitedLesson
-): LearnerProgress {
-  markLessonInProgress(userId, lesson.id);
-  const lessonProgressMap: Record<number, string> = {};
-  for (const record of getLessonProgressForCourse(userId, courseId)) {
-    lessonProgressMap[record.lessonId] = record.status;
-  }
-  return {
-    lessonStatus: getLessonProgress(userId, lesson.id)?.status ?? null,
-    lessonProgressMap,
-    ...readWatchState(userId, lesson),
-  };
-}
-
 /** The lessons either side of this one, across module boundaries. */
 export function adjacentLessons(
   course: Parameters<typeof flattenCourseLessons>[0],

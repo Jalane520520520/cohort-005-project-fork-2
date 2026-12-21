@@ -7,18 +7,20 @@ import {
 } from "~/modules/permissions/course-permissions.server";
 import type { Person } from "~/modules/permissions/person.server";
 import { isBookmarked } from "~/lib/bookmarks.server";
+import { defaultNotifications } from "~/lib/notifications.server";
 import { getNote } from "~/modules/lesson-notes/index.server";
 import {
   adjacentLessons,
   getCourseWithDetails,
   getLessonById,
-  getLessonThread,
   getModuleById,
   getUserById,
-  NO_PROGRESS,
-  visitLesson,
-  type ThreadComment,
 } from "~/lib/lesson-page.server";
+import { NO_PROGRESS, visitLesson } from "~/lib/lesson-progress.server";
+import {
+  getLessonThread,
+  type ThreadComment,
+} from "~/lib/lesson-thread.server";
 import { getStudentQuiz } from "~/lib/lesson-quiz.server";
 import {
   idSchema,
@@ -90,9 +92,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 function requireLessonPage(courseId: number, lessonId: number) {
-  const course = getCourseWithDetails(courseId);
-  const lesson = getLessonById(lessonId);
-  const mod = lesson ? getModuleById(lesson.moduleId) : undefined;
+  const course = getCourseWithDetails(db, courseId);
+  const lesson = getLessonById(db, lessonId);
+  const mod = lesson ? getModuleById(db, lesson.moduleId) : undefined;
   if (!course || !lesson || !mod) {
     throw data("Lesson not found", { status: 404 });
   }
@@ -135,12 +137,12 @@ async function loadFullLesson(
     contentHtml: lesson.content ? await renderMarkdown(lesson.content) : null,
     currentUserId,
     ...(userId && canTake
-      ? visitLesson(userId, course.id, lesson)
+      ? visitLesson(db, { userId, courseId: course.id }, lesson)
       : NO_PROGRESS),
     ...adjacentLessons(course, lesson.id),
     ...getStudentQuiz(db, lesson.id, userId),
-    comments: await renderThread(getLessonThread(lesson.id)),
-    instructorName: getUserById(instructorId)?.name ?? "your instructor",
+    comments: await renderThread(getLessonThread(db, lesson.id)),
+    instructorName: getUserById(db, instructorId)?.name ?? "your instructor",
     bookmarked: userId ? isBookmarked(db, userId, lesson.id) : false,
     note: note ? { body: note.body, updatedAt: note.updatedAt } : null,
   };
@@ -205,6 +207,9 @@ export async function action({ params, request }: Route.ActionArgs) {
   const { lessonId } = parseParams(params, lessonParamsSchema);
 
   return LESSON_INTENTS[intent]({
+    db,
+    now: new Date(),
+    notifications: defaultNotifications,
     formData,
     userId: person.id,
     lessonId,

@@ -1,21 +1,25 @@
 import { data } from "react-router";
 import { z } from "zod";
-import { db } from "~/db";
 import {
   createComment,
   deleteComment,
   editComment,
 } from "~/lib/comments.server";
-import { defaultNotifications } from "~/lib/notifications.server";
+import type { Notifications } from "~/lib/notifications.server";
 import { toggleBookmark } from "~/lib/bookmarks.server";
 import { saveNote } from "~/modules/lesson-notes/index.server";
 import { EMPTY_NOTE_MESSAGE, MAX_NOTE_LENGTH } from "~/modules/lesson-notes";
-import { getCommentById, markLessonComplete } from "~/lib/lesson-page.server";
+import { markLessonComplete } from "~/lib/lesson-progress.server";
+import { getCommentById, type Db } from "~/lib/lesson-thread.server";
 import { computeResult, getQuizInLesson } from "~/lib/lesson-quiz.server";
 import { parseFormData } from "~/lib/validation";
 
 /** What every intent on the Lesson page acts on, once its capability is checked. */
 export type LessonActionContext = {
+  db: Db;
+  now: Date;
+  /** Opened only by the intents that notify someone. */
+  notifications: () => Promise<Notifications>;
   formData: FormData;
   userId: number;
   lessonId: number;
@@ -70,18 +74,18 @@ function parseSelectedAnswers(formData: FormData): Record<number, number> {
 }
 
 /** Scope the id to this lesson so a comment elsewhere can't be reached by posting its id to this route. */
-function requireCommentInLesson(commentId: number, lessonId: number) {
-  const existing = getCommentById(commentId);
+function requireCommentInLesson(
+  { db, lessonId }: LessonActionContext,
+  commentId: number
+) {
+  const existing = getCommentById(db, commentId);
   if (!existing || existing.lessonId !== lessonId) {
     throw data("Comment not found", { status: 404 });
   }
 }
 
-async function createLessonComment({
-  formData,
-  userId,
-  lessonId,
-}: LessonActionContext) {
+async function createLessonComment(context: LessonActionContext) {
+  const { db, now, formData, userId, lessonId } = context;
   const parsed = parseFormData(formData, createCommentSchema);
   if (!parsed.success) {
     return { ok: false, error: "Enter a comment before posting." };
@@ -92,29 +96,26 @@ async function createLessonComment({
     lessonId,
     parsed.data.parentId ?? null,
     parsed.data.body,
-    new Date(),
-    await defaultNotifications()
+    now,
+    await context.notifications()
   );
   if (!created.ok) return created;
   return { ok: true };
 }
 
-function editLessonComment({
-  formData,
-  userId,
-  lessonId,
-}: LessonActionContext) {
+function editLessonComment(context: LessonActionContext) {
+  const { db, now, formData, userId } = context;
   const parsed = parseFormData(formData, editCommentSchema);
   if (!parsed.success) {
     return { ok: false, error: "Enter a comment before saving." };
   }
-  requireCommentInLesson(parsed.data.commentId, lessonId);
+  requireCommentInLesson(context, parsed.data.commentId);
   const edited = editComment(
     db,
     parsed.data.commentId,
     userId,
     parsed.data.body,
-    new Date()
+    now
   );
   if (!edited.ok) return edited;
   return { ok: true };
@@ -125,14 +126,14 @@ async function deleteLessonComment(context: LessonActionContext) {
   if (!parsed.success) {
     return { ok: false, error: "Could not delete that comment." };
   }
-  requireCommentInLesson(parsed.data.commentId, context.lessonId);
+  requireCommentInLesson(context, parsed.data.commentId);
   const deleted = await deleteComment(
-    db,
+    context.db,
     parsed.data.commentId,
     context.userId,
     context.canModerate(),
-    new Date(),
-    await defaultNotifications()
+    context.now,
+    await context.notifications()
   );
   if (!deleted.ok) return deleted;
   return { ok: true };
@@ -153,12 +154,23 @@ async function asUserError<T>(run: () => T | Promise<T>) {
   }
 }
 
-function toggleLessonBookmark({ userId, lessonId }: LessonActionContext) {
-  const bookmarked = toggleBookmark(db, userId, lessonId, new Date());
+function toggleLessonBookmark({
+  db,
+  now,
+  userId,
+  lessonId,
+}: LessonActionContext) {
+  const bookmarked = toggleBookmark(db, userId, lessonId, now);
   return { ok: true, bookmarked };
 }
 
-function saveLessonNote({ formData, userId, lessonId }: LessonActionContext) {
+function saveLessonNote({
+  db,
+  now,
+  formData,
+  userId,
+  lessonId,
+}: LessonActionContext) {
   const parsed = parseFormData(formData, saveNoteSchema);
   if (!parsed.success) {
     return { ok: false, error: parsed.errors.body };
@@ -166,18 +178,18 @@ function saveLessonNote({ formData, userId, lessonId }: LessonActionContext) {
   const saved = saveNote(
     db,
     { studentId: userId, lessonId, body: parsed.data.body },
-    new Date()
+    now
   );
   if (!saved.ok) return saved;
   return { ok: true };
 }
 
-function completeLesson({ userId, lessonId }: LessonActionContext) {
-  markLessonComplete(userId, lessonId, new Date());
+function completeLesson({ db, now, userId, lessonId }: LessonActionContext) {
+  markLessonComplete(db, { userId, lessonId }, now);
   return { success: true };
 }
 
-function submitQuiz({ formData, userId, lessonId }: LessonActionContext) {
+function submitQuiz({ db, formData, userId, lessonId }: LessonActionContext) {
   const parsed = parseFormData(formData, submitQuizSchema);
   if (!parsed.success) {
     throw data("Invalid quiz ID", { status: 400 });
