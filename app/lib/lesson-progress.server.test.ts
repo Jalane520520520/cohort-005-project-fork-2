@@ -87,6 +87,47 @@ describe("visiting a lesson", () => {
     });
   });
 
+  it("maps only this course's lessons, and only this learner's progress", () => {
+    const otherCourse = db
+      .insert(schema.courses)
+      .values({ ...base.course, id: undefined, slug: "other-course" })
+      .returning()
+      .get();
+    const otherModule = db
+      .insert(schema.modules)
+      .values({ courseId: otherCourse.id, title: "Other", position: 1 })
+      .returning()
+      .get();
+    const otherLesson = db
+      .insert(schema.lessons)
+      .values({ moduleId: otherModule.id, title: "Other", position: 1 })
+      .returning()
+      .get();
+    markLessonComplete(
+      db,
+      { userId: base.user.id, lessonId: otherLesson.id },
+      NOW
+    );
+    markLessonComplete(
+      db,
+      { userId: base.instructor.id, lessonId: lessonIds[1] },
+      NOW
+    );
+
+    expect(visit(lessonIds[0]).lessonProgressMap).toEqual({
+      [lessonIds[0]]: LessonProgressStatus.InProgress,
+    });
+  });
+
+  it("starts a video the learner has not watched at the beginning", () => {
+    expect(
+      visit(lessonIds[0], {
+        videoUrl: "https://example.com/v",
+        durationMinutes: 4,
+      })
+    ).toMatchObject({ lastWatchPosition: 0, watchProgress: 0 });
+  });
+
   it("leaves a completed lesson completed", () => {
     markLessonComplete(
       db,

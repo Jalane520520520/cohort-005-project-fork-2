@@ -127,6 +127,19 @@ describe("comments", () => {
     expect(getLessonThread(db, lessonIds[0])).toHaveLength(1);
   });
 
+  it("refuses to edit someone else's comment", async () => {
+    await act("create-comment", { body: "Mine" }, base.instructor.id);
+    const [posted] = getLessonThread(db, lessonIds[0]);
+
+    const result = await act("edit-comment", {
+      commentId: String(posted.id),
+      body: "Not yours",
+    });
+
+    expect(result).toMatchObject({ ok: false });
+    expect(getLessonThread(db, lessonIds[0])[0].body).toBe("Mine");
+  });
+
   it("does not reach a comment on another lesson", async () => {
     await LESSON_INTENTS["create-comment"]({
       ...context({ intent: "create-comment", body: "Elsewhere" }),
@@ -223,6 +236,7 @@ describe("submitting a quiz", () => {
       [`question-${questionId}`]: String(rightId),
       "question-": "1",
       "question-abc": String(rightId),
+      [`xquestion${questionId}`]: "999",
     });
 
     expect(result).toMatchObject({
