@@ -5,6 +5,7 @@ import { Button } from "~/components/ui/button";
 import { Card, CardContent } from "~/components/ui/card";
 import { Textarea } from "~/components/ui/textarea";
 import { cn, formatRelativeTime } from "~/lib/utils";
+import { EMPTY_NOTE_MESSAGE } from "~/lib/notes";
 import {
   describeNoteDraft,
   type NoteDraftStatus,
@@ -76,6 +77,13 @@ function NoteSaveState({
   if (isSaving) return null;
   if (error && status.unsaved) {
     return <span className="text-sm text-destructive">{error}</span>;
+  }
+  if (status.unsaved && status.empty) {
+    return (
+      <span className="text-xs text-muted-foreground">
+        {EMPTY_NOTE_MESSAGE}
+      </span>
+    );
   }
   if (status.unsaved) {
     return (

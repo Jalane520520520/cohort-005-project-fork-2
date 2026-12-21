@@ -9,7 +9,7 @@ import {
 import { defaultNotifications } from "~/lib/notifications.server";
 import { toggleBookmark } from "~/lib/bookmarks.server";
 import { saveNote } from "~/lib/notes.server";
-import { MAX_NOTE_LENGTH } from "~/lib/notes";
+import { EMPTY_NOTE_MESSAGE, MAX_NOTE_LENGTH } from "~/lib/notes";
 import { getCommentById, markLessonComplete } from "~/lib/lesson-page.server";
 import { computeResult, getQuizInLesson } from "~/lib/lesson-quiz.server";
 import { parseFormData } from "~/lib/validation";
@@ -41,7 +41,7 @@ const saveNoteSchema = z.object({
   body: z
     .string()
     .trim()
-    .min(1, "Write something before saving your note.")
+    .min(1, EMPTY_NOTE_MESSAGE)
     .max(
       MAX_NOTE_LENGTH,
       `Your note is over ${MAX_NOTE_LENGTH.toLocaleString("en")} characters, so it was not saved.`
