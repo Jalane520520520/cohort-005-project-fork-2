@@ -1,4 +1,5 @@
-import { db } from "~/db";
+import type { BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
+import * as schema from "~/db/schema";
 import {
   quizzes,
   quizQuestions,
@@ -8,11 +9,13 @@ import {
 } from "~/db/schema";
 import { and, desc, eq } from "drizzle-orm";
 
-export function getQuizByLessonId(lessonId: number) {
+export type Db = BetterSQLite3Database<typeof schema>;
+
+export function getQuizByLessonId(db: Db, lessonId: number) {
   return db.select().from(quizzes).where(eq(quizzes.lessonId, lessonId)).get();
 }
 
-export function getQuizWithQuestions(quizId: number) {
+export function getQuizWithQuestions(db: Db, quizId: number) {
   const quiz = db.select().from(quizzes).where(eq(quizzes.id, quizId)).get();
   if (!quiz) return null;
 
@@ -35,7 +38,7 @@ export function getQuizWithQuestions(quizId: number) {
   return { ...quiz, questions: questionsWithOptions };
 }
 
-export function getBestAttempt(userId: number, quizId: number) {
+export function getBestAttempt(db: Db, userId: number, quizId: number) {
   return db
     .select()
     .from(quizAttempts)
@@ -64,7 +67,7 @@ type QuestionResult = {
 
 type QuizQuestion = typeof quizQuestions.$inferSelect;
 
-function findCorrectOptionId(q: QuizQuestion) {
+function findCorrectOptionId(db: Db, q: QuizQuestion) {
   let correctOptionId = null;
   if (q.questionType === "multiple_choice") {
     const opts = db
@@ -88,6 +91,7 @@ function findCorrectOptionId(q: QuizQuestion) {
 }
 
 function scoreQuestion(
+  db: Db,
   q: QuizQuestion,
   selected: number | undefined
 ): QuestionResult {
@@ -100,7 +104,7 @@ function scoreQuestion(
     };
   }
 
-  const correctOptionId = findCorrectOptionId(q);
+  const correctOptionId = findCorrectOptionId(db, q);
   return {
     questionId: q.id,
     correct: selected === correctOptionId,
@@ -110,6 +114,7 @@ function scoreQuestion(
 }
 
 function recordAttempt(
+  db: Db,
   attempt: { userId: number; quizId: number; score: number; passed: boolean },
   questionResults: QuestionResult[]
 ) {
@@ -130,10 +135,15 @@ function recordAttempt(
   return saved;
 }
 
+export type QuizSubmission = {
+  userId: number;
+  quizId: number;
+  selectedAnswers: Record<number, number>;
+};
+
 export function computeResult(
-  userId: number,
-  quizId: number,
-  selectedAnswers: Record<number, number>
+  db: Db,
+  { userId, quizId, selectedAnswers }: QuizSubmission
 ) {
   try {
     const quiz = db.select().from(quizzes).where(eq(quizzes.id, quizId)).get();
@@ -150,7 +160,7 @@ export function computeResult(
       .all();
 
     const questionResults = questions.map((q) =>
-      scoreQuestion(q, selectedAnswers[q.id])
+      scoreQuestion(db, q, selectedAnswers[q.id])
     );
     const correct = questionResults.filter((r) => r.correct).length;
     const total = questions.length;
@@ -160,6 +170,7 @@ export function computeResult(
     const grade = calculateGrade(scoreValue);
 
     const attempt = recordAttempt(
+      db,
       { userId, quizId, score: scoreValue, passed },
       questionResults
     );

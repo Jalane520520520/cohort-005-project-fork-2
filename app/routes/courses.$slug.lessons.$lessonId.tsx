@@ -238,7 +238,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     currentIndex < allLessons.length - 1 ? allLessons[currentIndex + 1] : null;
 
   // Check for quiz attached to this lesson
-  const quizRecord = getQuizByLessonId(lessonId);
+  const quizRecord = getQuizByLessonId(db, lessonId);
   let quiz: {
     id: number;
     title: string;
@@ -254,7 +254,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
   let bestAttempt: { score: number; passed: boolean } | null = null;
 
   if (quizRecord) {
-    const quizData = getQuizWithQuestions(quizRecord.id);
+    const quizData = getQuizWithQuestions(db, quizRecord.id);
     if (quizData) {
       // Strip isCorrect from options so answers aren't leaked to the client
       quiz = {
@@ -275,7 +275,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     }
 
     if (currentUserId) {
-      const best = getBestAttempt(currentUserId, quizRecord.id);
+      const best = getBestAttempt(db, currentUserId, quizRecord.id);
       if (best) {
         bestAttempt = { score: best.score, passed: best.passed };
       }
@@ -468,7 +468,11 @@ export async function action({ params, request }: Route.ActionArgs) {
       }
     }
 
-    const result = computeResult(currentUserId, quizId, selectedAnswers);
+    const result = computeResult(db, {
+      userId: currentUserId,
+      quizId,
+      selectedAnswers,
+    });
     if (!result) {
       throw data("Failed to score quiz", { status: 500 });
     }
