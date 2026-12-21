@@ -248,6 +248,29 @@ describe("scoring a quiz", () => {
     expect(answersFor(db)).toEqual([]);
   });
 
+  it("marks a question with no correct option wrong, whatever is chosen", () => {
+    const quiz = db
+      .insert(schema.quizzes)
+      .values({ lessonId, title: "Broken", passingScore: 0.7 })
+      .returning()
+      .get();
+    const question = insertQuestion(quiz.id, {
+      position: 1,
+      questionType: QuestionType.TrueFalse,
+      options: [
+        { text: "True", correct: false },
+        { text: "False", correct: false },
+      ],
+    });
+
+    const result = submit(quiz.id, { [question.id]: question.optionIds[0] });
+
+    expect(result?.questionResults[0]).toMatchObject({
+      correct: false,
+      correctOptionId: null,
+    });
+  });
+
   it("returns null for an unknown quiz", () => {
     expect(submit(999, {})).toBeNull();
   });

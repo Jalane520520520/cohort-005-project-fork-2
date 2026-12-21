@@ -6,7 +6,6 @@ import {
   quizOptions,
   quizAttempts,
   quizAnswers,
-  QuestionType,
 } from "~/db/schema";
 import type { LessonQuiz, QuestionResult, QuizResult } from "~/lib/lesson-quiz";
 import { and, desc, eq, inArray } from "drizzle-orm";
@@ -37,20 +36,17 @@ export function getQuizWithQuestions(db: Db, quizId: number) {
     .orderBy(quizQuestions.position)
     .all();
 
-  const options =
-    questions.length === 0
-      ? []
-      : db
-          .select()
-          .from(quizOptions)
-          .where(
-            inArray(
-              quizOptions.questionId,
-              questions.map((question) => question.id)
-            )
-          )
-          .orderBy(quizOptions.id)
-          .all();
+  const options = db
+    .select()
+    .from(quizOptions)
+    .where(
+      inArray(
+        quizOptions.questionId,
+        questions.map((question) => question.id)
+      )
+    )
+    .orderBy(quizOptions.id)
+    .all();
 
   const questionsWithOptions = questions.map((question) => ({
     ...question,
@@ -125,12 +121,6 @@ type QuizQuestion = typeof quizQuestions.$inferSelect & {
 };
 
 function findCorrectOptionId(q: QuizQuestion) {
-  if (
-    q.questionType !== QuestionType.MultipleChoice &&
-    q.questionType !== QuestionType.TrueFalse
-  ) {
-    return null;
-  }
   return q.options.find((o) => o.isCorrect)?.id ?? null;
 }
 
