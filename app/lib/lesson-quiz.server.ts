@@ -6,6 +6,7 @@ import {
   quizOptions,
   quizAttempts,
   quizAnswers,
+  QuestionType,
 } from "~/db/schema";
 import { and, desc, eq, inArray } from "drizzle-orm";
 
@@ -81,7 +82,10 @@ type QuizQuestion = typeof quizQuestions.$inferSelect & {
 };
 
 function findCorrectOptionId(q: QuizQuestion) {
-  if (q.questionType !== "multiple_choice" && q.questionType !== "true_false") {
+  if (
+    q.questionType !== QuestionType.MultipleChoice &&
+    q.questionType !== QuestionType.TrueFalse
+  ) {
     return null;
   }
   return q.options.find((o) => o.isCorrect)?.id ?? null;
