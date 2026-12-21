@@ -16,6 +16,15 @@ export function getQuizByLessonId(db: Db, lessonId: number) {
   return db.select().from(quizzes).where(eq(quizzes.lessonId, lessonId)).get();
 }
 
+/** The quiz, if it is attached to this lesson: a quiz elsewhere is not found. */
+export function getQuizInLesson(db: Db, quizId: number, lessonId: number) {
+  return db
+    .select()
+    .from(quizzes)
+    .where(and(eq(quizzes.id, quizId), eq(quizzes.lessonId, lessonId)))
+    .get();
+}
+
 export function getQuizWithQuestions(db: Db, quizId: number) {
   const quiz = db.select().from(quizzes).where(eq(quizzes.id, quizId)).get();
   if (!quiz) return null;

@@ -35,13 +35,12 @@ import {
   computeResult,
   getBestAttempt,
   getQuizByLessonId,
+  getQuizInLesson,
   getQuizWithQuestions,
 } from "~/lib/lesson-quiz.server";
 import { renderComment } from "~/lib/comment-markdown.server";
 import type { RenderedComment } from "~/components/comment-thread";
 import { db } from "~/db";
-import { quizzes } from "~/db/schema";
-import { eq } from "drizzle-orm";
 import { Button } from "~/components/ui/button";
 import { AlertTriangle } from "lucide-react";
 import { FullLesson } from "~/components/lesson-full";
@@ -449,10 +448,7 @@ export async function action({ params, request }: Route.ActionArgs) {
     if (isNaN(quizId)) {
       throw data("Invalid quiz ID", { status: 400 });
     }
-    // Scope the quiz to this lesson so a quiz elsewhere can't be reached by
-    // posting its id to this route.
-    const quiz = db.select().from(quizzes).where(eq(quizzes.id, quizId)).get();
-    if (!quiz || quiz.lessonId !== lessonId) {
+    if (!getQuizInLesson(db, quizId, lessonId)) {
       throw data("Quiz not found", { status: 404 });
     }
 

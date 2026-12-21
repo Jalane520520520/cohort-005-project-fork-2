@@ -6,6 +6,7 @@ import {
   computeResult,
   getBestAttempt,
   getQuizByLessonId,
+  getQuizInLesson,
   getQuizWithQuestions,
 } from "./lesson-quiz.server";
 
@@ -113,6 +114,13 @@ describe("reading a quiz", () => {
 
   it("finds nothing for a lesson without a quiz", () => {
     expect(getQuizByLessonId(db, lessonId)).toBeUndefined();
+  });
+
+  it("finds a quiz by id only within its own lesson", () => {
+    const { quiz } = insertQuiz();
+    expect(getQuizInLesson(db, quiz.id, lessonId)?.id).toBe(quiz.id);
+    expect(getQuizInLesson(db, quiz.id, lessonId + 1)).toBeUndefined();
+    expect(getQuizInLesson(db, 999, lessonId)).toBeUndefined();
   });
 
   it("returns the questions by position, each with its own options", () => {
