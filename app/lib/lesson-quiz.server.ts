@@ -7,7 +7,7 @@ import {
   quizAttempts,
   quizAnswers,
 } from "~/db/schema";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 
 export type Db = BetterSQLite3Database<typeof schema>;
 
@@ -26,14 +26,25 @@ export function getQuizWithQuestions(db: Db, quizId: number) {
     .orderBy(quizQuestions.position)
     .all();
 
-  const questionsWithOptions = questions.map((question) => {
-    const options = db
-      .select()
-      .from(quizOptions)
-      .where(eq(quizOptions.questionId, question.id))
-      .all();
-    return { ...question, options };
-  });
+  const options =
+    questions.length === 0
+      ? []
+      : db
+          .select()
+          .from(quizOptions)
+          .where(
+            inArray(
+              quizOptions.questionId,
+              questions.map((question) => question.id)
+            )
+          )
+          .orderBy(quizOptions.id)
+          .all();
+
+  const questionsWithOptions = questions.map((question) => ({
+    ...question,
+    options: options.filter((option) => option.questionId === question.id),
+  }));
 
   return { ...quiz, questions: questionsWithOptions };
 }
@@ -65,33 +76,18 @@ type QuestionResult = {
   correctOptionId: number | null;
 };
 
-type QuizQuestion = typeof quizQuestions.$inferSelect;
+type QuizQuestion = typeof quizQuestions.$inferSelect & {
+  options: Array<typeof quizOptions.$inferSelect>;
+};
 
-function findCorrectOptionId(db: Db, q: QuizQuestion) {
-  let correctOptionId = null;
-  if (q.questionType === "multiple_choice") {
-    const opts = db
-      .select()
-      .from(quizOptions)
-      .where(eq(quizOptions.questionId, q.id))
-      .all();
-    const correctOpt = opts.find((o) => o.isCorrect === true);
-    correctOptionId = correctOpt ? correctOpt.id : null;
-  } else if (q.questionType === "true_false") {
-    const correctOpt = db
-      .select()
-      .from(quizOptions)
-      .where(
-        and(eq(quizOptions.questionId, q.id), eq(quizOptions.isCorrect, true))
-      )
-      .get();
-    correctOptionId = correctOpt ? correctOpt.id : null;
+function findCorrectOptionId(q: QuizQuestion) {
+  if (q.questionType !== "multiple_choice" && q.questionType !== "true_false") {
+    return null;
   }
-  return correctOptionId;
+  return q.options.find((o) => o.isCorrect)?.id ?? null;
 }
 
 function scoreQuestion(
-  db: Db,
   q: QuizQuestion,
   selected: number | undefined
 ): QuestionResult {
@@ -104,7 +100,7 @@ function scoreQuestion(
     };
   }
 
-  const correctOptionId = findCorrectOptionId(db, q);
+  const correctOptionId = findCorrectOptionId(q);
   return {
     questionId: q.id,
     correct: selected === correctOptionId,
@@ -146,21 +142,15 @@ export function computeResult(
   { userId, quizId, selectedAnswers }: QuizSubmission
 ) {
   try {
-    const quiz = db.select().from(quizzes).where(eq(quizzes.id, quizId)).get();
+    const quiz = getQuizWithQuestions(db, quizId);
     if (!quiz) {
       console.error("quiz not found");
       return null;
     }
-
-    const questions = db
-      .select()
-      .from(quizQuestions)
-      .where(eq(quizQuestions.quizId, quizId))
-      .orderBy(quizQuestions.position)
-      .all();
+    const { questions } = quiz;
 
     const questionResults = questions.map((q) =>
-      scoreQuestion(db, q, selectedAnswers[q.id])
+      scoreQuestion(q, selectedAnswers[q.id])
     );
     const correct = questionResults.filter((r) => r.correct).length;
     const total = questions.length;
