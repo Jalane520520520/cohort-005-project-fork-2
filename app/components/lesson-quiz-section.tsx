@@ -10,7 +10,7 @@ import type {
   LessonQuiz,
   QuizResult,
   SelectedAnswers,
-} from "~/components/lesson-quiz-types";
+} from "~/lib/lesson-quiz";
 
 type QuizSectionProps = {
   quiz: LessonQuiz;

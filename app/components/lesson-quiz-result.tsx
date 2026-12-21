@@ -12,7 +12,7 @@ import type {
   LessonQuizQuestion,
   QuestionResult,
   QuizResult,
-} from "~/components/lesson-quiz-types";
+} from "~/lib/lesson-quiz";
 
 export function QuizResultCard({
   quiz,

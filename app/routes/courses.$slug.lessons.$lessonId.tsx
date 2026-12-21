@@ -38,6 +38,7 @@ import {
   getQuizInLesson,
   getQuizWithQuestions,
 } from "~/lib/lesson-quiz.server";
+import type { LessonQuiz } from "~/lib/lesson-quiz";
 import { renderComment } from "~/lib/comment-markdown.server";
 import type { RenderedComment } from "~/components/comment-thread";
 import { db } from "~/db";
@@ -238,18 +239,7 @@ export async function loader({ params, request }: Route.LoaderArgs) {
 
   // Check for quiz attached to this lesson
   const quizRecord = getQuizByLessonId(db, lessonId);
-  let quiz: {
-    id: number;
-    title: string;
-    passingScore: number;
-    questions: Array<{
-      id: number;
-      questionText: string;
-      questionType: string;
-      position: number;
-      options: Array<{ id: number; optionText: string }>;
-    }>;
-  } | null = null;
+  let quiz: LessonQuiz | null = null;
   let bestAttempt: { score: number; passed: boolean } | null = null;
 
   if (quizRecord) {

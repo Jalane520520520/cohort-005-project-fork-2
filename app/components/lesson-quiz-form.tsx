@@ -6,7 +6,7 @@ import type {
   LessonQuiz,
   LessonQuizQuestion,
   SelectedAnswers,
-} from "~/components/lesson-quiz-types";
+} from "~/lib/lesson-quiz";
 
 export function QuizForm({
   quiz,

@@ -8,6 +8,7 @@ import {
   quizAnswers,
   QuestionType,
 } from "~/db/schema";
+import type { QuestionResult, QuizResult } from "~/lib/lesson-quiz";
 import { and, desc, eq, inArray } from "drizzle-orm";
 
 export type Db = BetterSQLite3Database<typeof schema>;
@@ -79,13 +80,6 @@ function calculateGrade(score: number): string {
   return "F";
 }
 
-type QuestionResult = {
-  questionId: number;
-  correct: boolean;
-  selectedOptionId: number | null;
-  correctOptionId: number | null;
-};
-
 type QuizQuestion = typeof quizQuestions.$inferSelect & {
   options: Array<typeof quizOptions.$inferSelect>;
 };
@@ -155,7 +149,7 @@ export type QuizSubmission = {
 export function computeResult(
   db: Db,
   { userId, quizId, selectedAnswers }: QuizSubmission
-) {
+): QuizResult | null {
   try {
     const quiz = getQuizWithQuestions(db, quizId);
     if (!quiz) {
