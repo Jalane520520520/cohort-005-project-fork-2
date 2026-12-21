@@ -226,6 +226,19 @@ describe("scoring a quiz", () => {
     ]);
   });
 
+  it("records nothing when an answer cannot be stored", () => {
+    const { quiz, multipleChoice, trueFalse } = insertQuiz();
+
+    const result = submit(quiz.id, {
+      [multipleChoice.id]: multipleChoice.optionIds[1],
+      [trueFalse.id]: 999,
+    });
+
+    expect(result).toBeNull();
+    expect(getBestAttempt(db, base.user.id, quiz.id)).toBeUndefined();
+    expect(answersFor(db)).toEqual([]);
+  });
+
   it("returns null for an unknown quiz", () => {
     expect(submit(999, {})).toBeNull();
   });
