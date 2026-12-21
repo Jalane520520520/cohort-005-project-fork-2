@@ -10,6 +10,7 @@ describe("describeNoteDraft", () => {
       empty: false,
       unsaved: true,
       canSave: true,
+      blocker: null,
     });
   });
 
@@ -17,6 +18,7 @@ describe("describeNoteDraft", () => {
     const status = describeNoteDraft("", null);
     expect(status.empty).toBe(true);
     expect(status.unsaved).toBe(false);
+    expect(status.blocker).toBeNull();
     expect(status.canSave).toBe(false);
   });
 
@@ -32,6 +34,7 @@ describe("describeNoteDraft", () => {
     expect(status.empty).toBe(true);
     expect(status.unsaved).toBe(true);
     expect(status.canSave).toBe(false);
+    expect(status.blocker).toBe("Write something before saving your note.");
   });
 
   it("has nothing unsaved when the draft matches the saved note", () => {

@@ -7,7 +7,6 @@ import { Textarea } from "~/components/ui/textarea";
 import { cn, formatRelativeTime } from "~/lib/utils";
 import {
   describeNoteDraft,
-  EMPTY_NOTE_MESSAGE,
   type NoteDraftStatus,
 } from "~/modules/lesson-notes";
 import type { LessonLoaderData } from "~/routes/courses.$slug.lessons.$lessonId";
@@ -78,11 +77,9 @@ function NoteSaveState({
   if (error && status.unsaved) {
     return <span className="text-sm text-destructive">{error}</span>;
   }
-  if (status.unsaved && status.empty) {
+  if (status.blocker) {
     return (
-      <span className="text-xs text-muted-foreground">
-        {EMPTY_NOTE_MESSAGE}
-      </span>
+      <span className="text-xs text-muted-foreground">{status.blocker}</span>
     );
   }
   if (status.unsaved) {

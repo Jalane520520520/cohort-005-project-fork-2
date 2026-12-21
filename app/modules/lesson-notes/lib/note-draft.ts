@@ -1,4 +1,8 @@
-import { MAX_NOTE_LENGTH, normaliseNoteBody } from "./note-body";
+import {
+  EMPTY_NOTE_MESSAGE,
+  MAX_NOTE_LENGTH,
+  normaliseNoteBody,
+} from "./note-body";
 
 export type NoteDraftStatus = {
   /** Characters the server would store: the normalised draft. */
@@ -9,6 +13,8 @@ export type NoteDraftStatus = {
   /** The draft differs from the saved Note, once both are normalised. */
   unsaved: boolean;
   canSave: boolean;
+  /** Why Save is shut on a changed draft, when the reason is not on screen. */
+  blocker: string | null;
 };
 
 export function noteDraftStatus(
@@ -28,5 +34,6 @@ export function noteDraftStatus(
     empty,
     unsaved,
     canSave: unsaved && !empty && !tooLong,
+    blocker: unsaved && empty ? EMPTY_NOTE_MESSAGE : null,
   };
 }
