@@ -126,7 +126,6 @@
     {
       "files": [
         "app/routes/courses.$slug.$moduleId.tsx",
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
         "app/routes/instructor.$courseId.lessons.$lessonId.quiz.tsx",
         "app/routes/instructor.$courseId.lessons.$lessonId.tsx",
         "app/routes/instructor.$courseId.modules.$moduleId.tsx"
@@ -139,12 +138,10 @@
     {
       "files": [
         "app/lib/comments.server.test.ts",
-        "app/lib/refunds.server.test.ts",
         "app/lib/refunds.server.ts",
         "app/modules/instructor-analytics/lib/instructor-analytics.ts",
         "app/modules/instructor-analytics/tests/instructor-analytics.test.ts",
         "app/routes/admin.categories.tsx",
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
         "app/routes/courses.$slug.purchase.tsx",
         "app/routes/courses.$slug.tsx",
         "app/routes/courses.tsx",
@@ -182,7 +179,6 @@
         "app/routes/admin.refunds.tsx",
         "app/routes/admin.users.tsx",
         "app/routes/courses.$slug.$moduleId.tsx",
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
         "app/routes/courses.$slug.purchase.tsx",
         "app/routes/courses.$slug.tsx",
         "app/routes/courses.$slug.welcome.tsx",
@@ -220,7 +216,6 @@
         "app/lib/bookmarks.server.ts",
         "app/lib/comments.server.ts",
         "app/lib/enrollments.server.ts",
-        "app/lib/notes.server.ts",
         "app/lib/notification-preferences.server.ts",
         "app/lib/ppp.ts",
         "app/lib/refunds.server.ts",
@@ -247,10 +242,7 @@
       }
     },
     {
-      "files": [
-        "app/routes/courses.$slug.lessons.$lessonId.tsx",
-        "request-logger/render.ts"
-      ],
+      "files": ["request-logger/render.ts"],
       "rules": {
         "max-depth": "off"
       }
